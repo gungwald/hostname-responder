@@ -30,10 +30,16 @@ procedure Hwaet is
    -- ********************
 
    Broadcast_Sock : Socket_Type;
-   Broadcast_Addr : constant Sock_Addr_Type := (Family=>Family_Inet,Addr=>Inet_Addr(Find_Broadcast_Address),Port=>SERVER_PORT);
+   Broadcast_Addr : constant Sock_Addr_Type := (
+      Family=>Family_Inet,
+      Addr=>Inet_Addr(Find_Broadcast_Address),
+      Port=>SERVER_PORT);
 
    Receiver_Sock: Socket_Type;
-   Receiver_Addr: constant Sock_Addr_Type := (Family=>Family_Inet,Addr=>Any_Inet_Addr,Port=>CLIENT_PORT);
+   Receiver_Addr: constant Sock_Addr_Type := (
+      Family=>Family_Inet,
+      Addr=>Any_Inet_Addr,
+      Port=>CLIENT_PORT);
 
    Index_Of_Last_Elem_Sent : Stream_Element_Offset;
    

@@ -1,7 +1,7 @@
-.PHONY: ada c service install clean
+.PHONY: ada c install clean
 
 
-all: ada service
+all: ada c
 
 
 ada:
@@ -10,11 +10,6 @@ ada:
 
 c:
 	$(MAKE) -C c
-
-
-service:
-	$(MAKE) -C service
-
 
 
 install: all

@@ -104,7 +104,7 @@ void becomeDaemon()
   /* Fork failed */
   if (pid < 0) {
     syslog(LOG_ERR, "Failed to fork: %m");
-    closelog()
+    closelog();
     exit(EXIT_FAILURE);
   }
 

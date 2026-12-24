@@ -1,18 +1,66 @@
 #!/bin/sh
 
-OS=`uname -s`
+# TODO
+# 1. This logic should be in the Makefiles. The program install should be in the
+# program Makefile. The service/user install should be in the service
+# Makefile.
+# 2. Figure out how to make the user not a login user on Linux.
 
+# Configure the shell to exit when an error occurs. This is not perfect
+# but it should be close enough without resorting to a bunch of extra
+# messy code that also would likely not be perfect.
+set -e
+
+OS=`uname -s`
 SELF=`basename "$0"`
-PGM=hwaet
-PGMD="$PGM"d
-INSTALL_DIR='/usr/local'
-DAEMON_NAME='Hostname Responder Daemon'
-# DAEMON_USER is system specific: OpenBSD has an underscore prepended
 
 msg()
 {
     echo $SELF: $*
 }
+
+fail()
+{
+    msg $* 1>&2
+    exit 1
+}
+
+# Default parameters that can be set by arguments.
+OP=install
+BUILD_DIR=../ada/obj
+INSTALL_DIR='/usr/local'
+
+for ARG in "$@"
+do
+    if [ "$ARG" = "uninstall" ] || [ "$ARG" = "-u" ] || [ "$ARG" = "--uninstall" ]
+    then
+        OP=uninstall
+    elif [ "$ARG" = "install" ] || [ "$ARG" = "-i" ] || [ "$ARG" = "--install" ]
+    then
+        OP=install
+    elif [ "$ARG" = "ada" ]
+    then
+        BUILD_DIR=../ada/obj
+    elif [ "$ARG" = "c" ]
+    then
+        BUILD_DIR=../c
+    elif [ "${ARG#/}" != "$ARG" ]
+    then
+        # Matched slash at beginning, so it is an absolute path, meaning a
+        # target install directory.
+        INSTALL_DIR="$ARG"
+    else
+        fail unknown argument $ARG
+    fi
+done
+
+
+# Don't prefix PGM/PGMD with the directory name. The directory names are:
+# BUILD_DIR and INSTALL_DIR.
+PGM=hwaet
+PGMD="$PGM"d
+DAEMON_NAME='Hostname Responder Daemon'
+# DAEMON_USER is system specific: OpenBSD has an underscore prepended
 
 installSystemdService()
 (
@@ -44,15 +92,7 @@ installSystemdService()
 
 if [ `whoami` != 'root' ]
 then
-    msg You must be root for this to work. 1>&2
-    exit 1
-fi
-
-if [ "$1" = "-u" ] || [ "$1" = "uninstall" ] || [ "$1" = "--uninstall" ]
-then
-    OP=uninstall
-else
-    OP=install
+    fail You must be root for this to work.
 fi
 
 case $OS in
@@ -61,8 +101,8 @@ case $OS in
         DAEMON_USER="_$PGMD"
         if [ "$OP" = "install" ]
         then
-            install -sp -o root -g bin $PGM $INSTALL_DIR/bin
-            install -sp -o root -g bin $PGMD $INSTALL_DIR/sbin
+            install -sp -o root -g bin "$BUILD_DIR"/$PGM $INSTALL_DIR/bin
+            install -sp -o root -g bin "$BUILD_DIR"/$PGMD $INSTALL_DIR/sbin
             install -p -o root -g wheel -m a=rx $PGMD.rc.sh /etc/rc.d/$PGMD
             useradd -g =uid -c "$DAEMON_NAME" -L daemon -d /var/empty -s \
                 /sbin/nologin "$DAEMON_USER" # Ok if user exists
@@ -78,17 +118,17 @@ case $OS in
         ;;
         
     FreeBSD | NetBSD)
-        msg Don\'t know how on $OS. Please write me.
-        exit
-    ;;
+        fail Don\'t know how to install/uninstall on $OS. Please write this code.
+        ;;
     
     # Mac
     Darwin)
+        fail Don\'t know how to install/uninstall on $OS. Please write this code.
         # This won't work. It needs to be modified for Mac.
         if [ "$OP" = "install" ]
         then
-            install -sp -o root -g bin $PGM $INSTALL_DIR/bin
-            install -sp -o root -g bin $PGMD $INSTALL_DIR/sbin
+            install -sp -o root -g bin "$BUILD_DIR"/$PGM $INSTALL_DIR/bin
+            install -sp -o root -g bin "$BUILD_DIR"/$PGMD $INSTALL_DIR/sbin
             install -p -o root -g wheel -m a=rx $PGMD.rc.sh /etc/rc.d/$PGMD
             if grep -q $DAEMON_USER /etc/passwd
             then
@@ -107,12 +147,12 @@ case $OS in
         ;;
 
     Linux)
-        msg Recognized Linux
+        msg Recognized Linux. Will try systemd, rc, and SysVinit.
         DAEMON_USER="$PGMD"
         if [ "$OP" = "install" ]
         then
-            install -sp -o root -g root $PGM $INSTALL_DIR/bin
-            install -sp -o root -g root $PGMD $INSTALL_DIR/sbin
+            install -sp -o root -g root "$BUILD_DIR"/$PGM $INSTALL_DIR/bin
+            install -sp -o root -g root "$BUILD_DIR"/$PGMD $INSTALL_DIR/sbin
             # If no group is given, it should create a group for the user.
             useradd --comment "$DAEMON_NAME" --no-create-home \
                 --home-dir /var/empty \
@@ -156,9 +196,8 @@ case $OS in
                     msg Service already uninstalled.
                 fi
             fi
-            
         else
-            msg Unrecognized Linux init system. Write me.
+            fail Unrecognized Linux init system. Write me.
         fi
         
         if [ "$OP" = "uninstall" ]
@@ -201,10 +240,10 @@ case $OS in
         
     *Win* | *win*)
         # Scoop could be used here.
-        msg $OS? Stop being a looser. Go to http://getfedora.org.
+        fail $OS, seriously? Stop being a looser. Get a real OS: http://getfedora.org.
         ;;
 
     *)
-        msg Unknown OS: $OS
+        fail Unknown OS: $OS
         ;;
 esac
