@@ -33,6 +33,14 @@ procedure Hwaetd is
    Last_Index_Copied : Natural;
    Last_Response_Index_Sent : Stream_Element_Offset;
 
+   -- This program normally runs as a daemon so messages should go to the
+   -- log immediately, without buffering.
+   procedure Unbufd_Put_Line(Line : in String) is
+   begin
+      Put_Line(Line);
+      Flush;
+   end Unbufd_Put_Line;
+
    procedure Cleanup is
    begin
       Close_Socket_Continue(Server_Sock);
@@ -46,13 +54,13 @@ begin
    
    Create_Socket(Server_Sock, Family_Inet, Socket_Datagram);
    Bind_Socket(Server_Sock, Server_Addr);
-   Put_Line("Server bound to address: " & Image(Server_Addr));
+   Unbufd_Put_Line("Server bound to address: " & Image(Server_Addr));
    Create_Socket(Client_Sock, Family_Inet, Socket_Datagram);
    
    -- Daemon loop runs forever or until a signal is received to stop it.
    while true loop
       Receive_String(Server_Sock, Client_Addr, Received_Message, Last_Index_Received);
-      Put_Line("Rcvd from=" & Image(Client_Addr.Addr) & " text=" & Received_Message(1..Last_Index_Received));
+      Unbufd_Put_Line("Rcvd from=" & Image(Client_Addr.Addr) & " text=" & Received_Message(1..Last_Index_Received));
       Client_Addr.Port := Client_Port;
       if Client_Addr.Family = Family_Inet then
         if Received_Message(1..Last_Index_Received) = Hwaet_Message then
@@ -69,13 +77,13 @@ begin
         Response_Stream : Stream_Element_Array := Convert_To_Stream_Elements(Response_Message(1..Last_Index_Copied));
       begin
         Send_Socket(Client_Sock, Response_Stream, Last_Response_Index_Sent, Client_Addr);
-        Put_Line("Sent to=" & Image(Client_Addr.Addr) & " text=" & Convert_To_String(Response_Stream, Last_Response_Index_Sent));
+        Unbufd_Put_Line("Sent to=" & Image(Client_Addr.Addr) & " text=" & Convert_To_String(Response_Stream, Last_Response_Index_Sent));
       end;
    end loop;
    
 exception
    when e : others =>
-      Put_Line(Exception_Information(e));
+      Put_Line(Standard_Error, Exception_Information(e));
       Cleanup;
 end Hwaetd;
 

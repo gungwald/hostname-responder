@@ -27,7 +27,7 @@ fail()
 
 # Default parameters that can be set by arguments.
 OP=install
-BUILD_DIR=../ada/obj
+BUILD_DIR=../ada/build
 INSTALL_DIR='/usr/local'
 
 for ARG in "$@"
@@ -40,7 +40,7 @@ do
         OP=install
     elif [ "$ARG" = "ada" ]
     then
-        BUILD_DIR=../ada/obj
+        BUILD_DIR=../ada/build
     elif [ "$ARG" = "c" ]
     then
         BUILD_DIR=../c
@@ -92,7 +92,7 @@ installSystemdService()
 
 if [ `whoami` != 'root' ]
 then
-    fail You must be root for this to work.
+    fail You must be root to run this.
 fi
 
 case $OS in
@@ -104,26 +104,42 @@ case $OS in
             install -sp -o root -g bin "$BUILD_DIR"/$PGM $INSTALL_DIR/bin
             install -sp -o root -g bin "$BUILD_DIR"/$PGMD $INSTALL_DIR/sbin
             install -p -o root -g wheel -m a=rx $PGMD.rc.sh /etc/rc.d/$PGMD
-            useradd -g =uid -c "$DAEMON_NAME" -L daemon -d /var/empty -s \
-                /sbin/nologin "$DAEMON_USER" # Ok if user exists
-            rcctl set $PGMD user $DAEMON_USER
+            # The script will fail if the user is added when it already exists.
+            # So, check if it exists first.
+            if grep "$DAEMON_USER" /etc/passwd > /dev/null
+            then
+                echo User $DAEMON_USER already exists. Skipping user add.
+            else
+                useradd -g =uid -c "$DAEMON_NAME" -L daemon -d /var/empty -s \
+                    /sbin/nologin "$DAEMON_USER"
+            fi
+            # 'rcctl enable' must be done before 'rcctl set'.
+            echo Enabling $PGMD.
             rcctl enable $PGMD
+            echo Setting user $DAEMON_USER for $PGMD.
+            rcctl set $PGMD user $DAEMON_USER
+            echo Starting $PGMD.
             rcctl start $PGMD
+            echo Started $PGMD.
         else
+            echo Stopping $PGMD.
             rcctl stop $PGMD
+            echo Disabling $PGMD.
             rcctl disable $PGMD
+            echo Removing $PGM programs.
             rm $INSTALL_DIR/bin/$PGM $INSTALL_DIR/sbin/$PGMD /etc/rc.d/$PGMD
+            echo Deleting user $DAEMON_USER.
             userdel $DAEMON_USER
         fi
         ;;
         
     FreeBSD | NetBSD)
-        fail Don\'t know how to install/uninstall on $OS. Please write this code.
+        fail Cannot install/uninstall on $OS. Please write this code.
         ;;
     
     # Mac
     Darwin)
-        fail Don\'t know how to install/uninstall on $OS. Please write this code.
+        fail Cannot install/uninstall on $OS. Please write this code.
         # This won't work. It needs to be modified for Mac.
         if [ "$OP" = "install" ]
         then
